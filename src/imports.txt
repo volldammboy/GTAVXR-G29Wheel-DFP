@@ -1,0 +1,162 @@
+Microsoft (R) COFF/PE Dumper Version 14.44.35230.0
+Copyright (C) Microsoft Corporation.  All rights reserved.
+
+
+Dump of file G29Wheel.asi
+
+File Type: DLL
+
+  Section contains the following imports:
+
+    ScriptHookV.dll
+             180025340 Import Address Table
+             180033BE8 Import Name Table
+                     0 time date stamp
+                     0 Index of first forwarder reference
+
+                           5 ?scriptUnregister@@YAXPEAUHINSTANCE__@@@Z
+                           6 ?scriptWait@@YAXK@Z
+                           2 ?nativeInit@@YAX_K@Z
+                           3 ?nativePush64@@YAX_K@Z
+                           1 ?nativeCall@@YAPEA_KXZ
+                           0 ?getScriptHandleBaseAddress@@YAPEAEH@Z
+                           4 ?scriptRegister@@YAXPEAUHINSTANCE__@@P6AXXZ@Z
+
+    DINPUT8.dll
+             180025000 Import Address Table
+             1800338A8 Import Name Table
+                     0 time date stamp
+                     0 Index of first forwarder reference
+
+                           0 DirectInput8Create
+
+    USER32.dll
+             180025380 Import Address Table
+             180033C28 Import Name Table
+                     0 time date stamp
+                     0 Index of first forwarder reference
+
+                         12A GetAsyncKeyState
+                         164 GetForegroundWindow
+                         151 GetDesktopWindow
+                         113 EnumWindows
+                         20A GetWindowThreadProcessId
+                         1ED GetWindow
+                         261 IsWindowVisible
+
+    KERNEL32.dll
+             180025010 Import Address Table
+             1800338B8 Import Name Table
+                     0 time date stamp
+                     0 Index of first forwarder reference
+
+                         664 WriteConsoleW
+                         38A HeapSize
+                          EB CreateFileW
+                         4AB ReadConsoleW
+                         388 HeapReAlloc
+                         55B SetEndOfFile
+                         39B InitializeCriticalSectionAndSpinCount
+                         4AE ReadFile
+                         598 SetStdHandle
+                         30D GetStringTypeW
+                         2E9 GetProcessHeap
+                         1D8 FreeEnvironmentStringsW
+                         267 GetEnvironmentStringsW
+                          B4 CompareFileTime
+                         271 GetFileAttributesExA
+                         292 GetLastError
+                         486 QueryPerformanceCounter
+                         487 QueryPerformanceFrequency
+                         4EF ReleaseSRWLockExclusive
+                         4F0 ReleaseSRWLockShared
+                           0 AcquireSRWLockExclusive
+                           1 AcquireSRWLockShared
+                         246 GetCurrentProcess
+                         247 GetCurrentProcessId
+                         1CE FlushInstructionCache
+                         319 GetSystemInfo
+                         293 GetLocalTime
+                         342 GetTickCount64
+                         619 VirtualAlloc
+                         61F VirtualProtect
+                         61C VirtualFree
+                         621 VirtualQuery
+                         11A CreateThreadpoolWork
+                         5D5 SubmitThreadpoolWork
+                         62F WaitForThreadpoolWorkCallbacks
+                          AF CloseThreadpoolWork
+                         147 DisableThreadLibraryCalls
+                         2A5 GetModuleFileNameA
+                         2A7 GetModuleHandleA
+                         2E2 GetProcAddress
+                         2DE GetPrivateProfileStringA
+                         651 WideCharToMultiByte
+                         50E RtlCaptureContext
+                         516 RtlLookupFunctionEntry
+                         51D RtlVirtualUnwind
+                         600 UnhandledExceptionFilter
+                         5BD SetUnhandledExceptionFilter
+                         5DD TerminateProcess
+                         3BD IsProcessorFeaturePresent
+                         24B GetCurrentThreadId
+                         31F GetSystemTimeAsFileTime
+                         39F InitializeSListHead
+                         3B5 IsDebuggerPresent
+                         306 GetStartupInfoW
+                         2AA GetModuleHandleW
+                         51C RtlUnwindEx
+                         3A3 InterlockedFlushSList
+                         57D SetLastError
+                         15C EnterCriticalSection
+                         3F5 LeaveCriticalSection
+                         134 DeleteCriticalSection
+                         51B RtlUnwind
+                         5EF TlsAlloc
+                         5F1 TlsGetValue
+                         5F3 TlsSetValue
+                         5F0 TlsFree
+                         1D9 FreeLibrary
+                         3FB LoadLibraryExW
+                         158 EncodePointer
+                         49D RaiseException
+                         518 RtlPcToFileHeader
+                         18B ExitProcess
+                         2A9 GetModuleHandleExW
+                         2A6 GetModuleFileNameW
+                         385 HeapFree
+                          A2 CloseHandle
+                         1CD FlushFileBuffers
+                         665 WriteFile
+                         22E GetConsoleOutputCP
+                         22A GetConsoleMode
+                         27D GetFileSizeEx
+                         56E SetFilePointerEx
+                         308 GetStdHandle
+                         27F GetFileType
+                         381 HeapAlloc
+                         1C7 FlsAlloc
+                         1C9 FlsGetValue
+                         1CB FlsSetValue
+                         1C8 FlsFree
+                         39C InitializeCriticalSectionEx
+                         3E9 LCMapStringW
+                         1A2 FindClose
+                         1A8 FindFirstFileExW
+                         1B9 FindNextFileW
+                         3C3 IsValidCodePage
+                         1E0 GetACP
+                         2CB GetOEMCP
+                         1EF GetCPInfo
+                         204 GetCommandLineA
+                         205 GetCommandLineW
+                         428 MultiByteToWideChar
+
+  Summary
+
+        5000 .data
+        1000 .fptable
+        2000 .pdata
+       10000 .rdata
+        1000 .reloc
+       24000 .text
