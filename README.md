@@ -40,6 +40,17 @@ drivers. The log only writes that line when something was re-armed, or once a mi
 
 Full diff against upstream 1.2.0 is four small hunks.
 
+## D-pad (POV hat)
+
+The plugin exposes the d-pad as four virtual buttons on top of the real ones:
+`Button32` = up, `Button33` = right, `Button34` = down, `Button35` = left (diagonals set two of them).
+They are supported but left **unmapped** in the shipped `G29Wheel.ini`; uncomment the examples in
+`[Buttons]` to use them.
+
+The button numbers in the ini are those of a **Logitech Driving Force Pro**, measured with a DirectInput
+button probe (`btnprobe` in the source tree): `0` cross, `1` square, `2` circle, `3` triangle, `4` R1,
+`5` L1, `6` R2, `7` L2, `8` select, `9` start, `10` R3, `11` L3, `12` shifter down, `13` shifter up.
+
 ## Install
 
 1. Close GTAVXR.

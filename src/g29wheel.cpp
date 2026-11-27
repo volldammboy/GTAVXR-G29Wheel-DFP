@@ -173,7 +173,31 @@ static std::atomic<bool> g_stAimFixActive{false};
 static std::atomic<bool> g_reloadRequested{false};
 static SRWLOCK g_nameLock = SRWLOCK_INIT;
 static char g_stDeviceName[MAX_PATH] = {};
-static bool g_prevButtons[32] = {};
+// 32 real buttons + 4 virtual ones for the d-pad (POV hat): 32=up, 33=right, 34=down, 35=left.
+static constexpr int kButtonCount = 36;
+static bool g_buttonsNow[kButtonCount] = {};
+static bool g_prevButtons[kButtonCount] = {};
+
+// Fills the virtual button state: real buttons 0..31 plus the POV hat as buttons 32..35.
+static void buildButtonState(const DIJOYSTATE2& js)
+{
+    for (int i = 0; i < 32; ++i)
+        g_buttonsNow[i] = (js.rgbButtons[i] & 0x80) != 0;
+    const DWORD pov = js.rgdwPOV[0];
+    bool up = false, right = false, down = false, left = false;
+    if (pov != 0xFFFFFFFF && pov != 0xFFFF)
+    {
+        const DWORD d = pov % 36000;
+        up = d >= 31500 || d <= 4500;
+        right = d >= 4500 && d <= 13500;
+        down = d >= 13500 && d <= 22500;
+        left = d >= 22500 && d <= 31500;
+    }
+    g_buttonsNow[32] = up;
+    g_buttonsNow[33] = right;
+    g_buttonsNow[34] = down;
+    g_buttonsNow[35] = left;
+}
 
 static void setConnectedDeviceName(const char* name)
 {
@@ -187,9 +211,10 @@ static void setConnectedDeviceName(const char* name)
 
 static void recordButtonEdges(const DIJOYSTATE2& js, ULONGLONG now)
 {
-    for (int i = 0; i < 32; ++i)
+    (void)js;
+    for (int i = 0; i < kButtonCount; ++i)
     {
-        const bool down = (js.rgbButtons[i] & 0x80) != 0;
+        const bool down = g_buttonsNow[i];
         if (down && !g_prevButtons[i])
         {
             g_stLastBtn.store(i, std::memory_order_release);
@@ -303,7 +328,7 @@ struct Config
     AxisCfg steer, throttle, brake, clutch, handbrake;
     float wheelRange, steeringLock;
     int clutchControl, handbrakeControl;
-    int button[32];
+    int button[kButtonCount];
     bool ffb;
     float ffbStrength, springMin, springMax, springFullKmh, damperStill, damperMoving, idleSpring, airborne;
     float slideAssist, slideThresholdDeg;
@@ -442,7 +467,7 @@ static void loadConfig()
     iniStr("General", "DeviceGuid", "", cfg.deviceGuid, sizeof cfg.deviceGuid);
 
     long recBtn = iniLong("General", "RecenterButton", -1);
-    cfg.recenterButton = (recBtn >= 0 && recBtn < 32) ? (int)recBtn : -1;
+    cfg.recenterButton = (recBtn >= 0 && recBtn < kButtonCount) ? (int)recBtn : -1;
     iniStr("General", "RecenterKey", "0", cfg.recenterKeyName, sizeof cfg.recenterKeyName);
     cfg.recenterKeyVk = parseVirtualKey(cfg.recenterKeyName);
 
@@ -457,7 +482,7 @@ static void loadConfig()
     loadAxis("Handbrake", cfg.handbrake, "", 0, 65535, .05f);
     cfg.handbrakeControl = (int)iniLong("Handbrake", "Control", CTRL_VEH_HANDBRAKE);
 
-    for (int i = 0; i < 32; ++i)
+    for (int i = 0; i < kButtonCount; ++i)
     {
         char k[16];
         snprintf(k, sizeof k, "Button%d", i);
@@ -1902,13 +1927,14 @@ static void tick()
     const bool hasJs = g_dev && readDevice(js);
 
     if (hasJs && !paused)
+        buildButtonState(js);
         recordButtonEdges(js, now);
 
     // Recenter trigger works even when NOT driving / wheel is idle (as long as not paused).
     if (!paused)
     {
         const bool recBtnDown =
-            hasJs && cfg.recenterButton >= 0 && cfg.recenterButton < 32 && (js.rgbButtons[cfg.recenterButton] & 0x80) != 0;
+            hasJs && cfg.recenterButton >= 0 && cfg.recenterButton < kButtonCount && g_buttonsNow[cfg.recenterButton];
         const bool recKeyDown = cfg.recenterKeyVk > 0 && isProcessKeyPressed(cfg.recenterKeyVk);
         if (cfg.recenterButton >= 0 || cfg.recenterKeyVk > 0)
             processRecenterInput(recBtnDown, recKeyDown, now, triggerGtavxrRecenter);
@@ -1953,8 +1979,8 @@ static void tick()
     const float s = steering(js), t = pedal(js, cfg.throttle), b = pedal(js, cfg.brake);
     const float hb = (cfg.handbrake.axis >= 0 && cfg.handbrakeControl > 0) ? pedal(js, cfg.handbrake) : 0.f;
     bool pressed = false;
-    for (int i = 0; i < 32; ++i)
-        if (cfg.button[i] > 0 && (js.rgbButtons[i] & 0x80))
+    for (int i = 0; i < kButtonCount; ++i)
+        if (cfg.button[i] > 0 && g_buttonsNow[i])
             pressed = true;
     if (!g_wasDriving || veh != g_vehicle)
     {
@@ -2032,9 +2058,9 @@ static void tick()
                 sentHb = v;
         }
     }
-    for (int i = 0; i < 32; ++i)
+    for (int i = 0; i < kButtonCount; ++i)
     {
-        if (cfg.button[i] > 0 && (js.rgbButtons[i] & 0x80))
+        if (cfg.button[i] > 0 && g_buttonsNow[i])
         {
             nat::SET_CONTROL_VALUE_NEXT_FRAME(cfg.button[i], 1.f);
             if (cfg.button[i] == CTRL_VEH_HANDBRAKE)
