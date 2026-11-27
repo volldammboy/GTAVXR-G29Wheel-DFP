@@ -51,6 +51,24 @@ The button numbers in the ini are those of a **Logitech Driving Force Pro**, mea
 button probe (`btnprobe` in the source tree): `0` cross, `1` square, `2` circle, `3` triangle, `4` R1,
 `5` L1, `6` R2, `7` L2, `8` select, `9` start, `10` R3, `11` L3, `12` shifter down, `13` shifter up.
 
+Shipped map: cross look behind (79), square headlights (74), circle horn (86), L2 leave vehicle (75),
+shifter down handbrake (76), d-pad right next radio (81), d-pad left previous radio (82).
+
+## SendKeys
+
+`[SendKeys]` injects a **keyboard key** with `SendInput` when a wheel button goes down, for mods that listen
+to keys instead of game controls:
+
+```ini
+[SendKeys]
+HoldMs=60
+Button10=L      ; R3 -> L, start/stop the Uber Driver ride
+```
+
+Values: a single character (`L`), a hex scan code (`0x4C`) or `VK_` + hex (`VK_4C`). Keys are only injected
+while the game window owns the foreground, so the plugin never types into other applications.
+`Button32..35` work here too, so the d-pad can trigger keys.
+
 ## Install
 
 1. Close GTAVXR.

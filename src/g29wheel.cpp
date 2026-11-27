@@ -179,6 +179,7 @@ static bool g_buttonsNow[kButtonCount] = {};
 static bool g_prevButtons[kButtonCount] = {};
 
 // Fills the virtual button state: real buttons 0..31 plus the POV hat as buttons 32..35.
+
 static void buildButtonState(const DIJOYSTATE2& js)
 {
     for (int i = 0; i < 32; ++i)
@@ -329,6 +330,7 @@ struct Config
     float wheelRange, steeringLock;
     int clutchControl, handbrakeControl;
     int button[kButtonCount];
+    int sendKey[kButtonCount];   // VK to inject when this button goes down (0 = none)
     bool ffb;
     float ffbStrength, springMin, springMax, springFullKmh, damperStill, damperMoving, idleSpring, airborne;
     float slideAssist, slideThresholdDeg;
@@ -347,6 +349,75 @@ struct Config
 static Config cfg;
 // DFP/legacy Logitech fix: keep the effects alive and re-arm them when the driver stops them
 static bool g_ffbAssert = true, g_constantRestart = false;
+
+// ---- [SendKeys]: inject a keyboard key when a wheel button goes down ----
+static int g_sendHoldMs = 60;
+static bool g_sendPrev[kButtonCount] = {};
+static int g_sendPendingVk = 0;
+static ULONGLONG g_sendPendingAt = 0;
+
+static int parseSendKey(const char* v)
+{
+    if (!v || !*v) return 0;
+    while (*v == ' ' || *v == '\t') ++v;
+    if (!*v) return 0;
+    if ((v[0] == '0') && (v[1] == 'x' || v[1] == 'X'))
+        return (int)strtol(v + 2, nullptr, 16);
+    if ((v[0] == 'V' || v[0] == 'v') && (v[1] == 'K' || v[1] == 'k') && v[2] == '_') return (int)strtol(v + 3, nullptr, 16);
+    if (v[1] == 0) // single character
+    {
+        SHORT sc = VkKeyScanA(v[0]);
+        if (sc != -1) return sc & 0xFF;
+    }
+    if (!_stricmp(v, "SPACE")) return VK_SPACE;
+    if (!_stricmp(v, "RETURN") || !_stricmp(v, "ENTER")) return VK_RETURN;
+    if (!_stricmp(v, "TAB")) return VK_TAB;
+    if (!_stricmp(v, "ESCAPE")) return VK_ESCAPE;
+    return 0;
+}
+
+// Only inject while our own process owns the foreground window: never type into other apps.
+static bool ownWindowFocused()
+{
+    const HWND fg = GetForegroundWindow();
+    if (!fg) return false;
+    DWORD pid = 0;
+    GetWindowThreadProcessId(fg, &pid);
+    return pid == GetCurrentProcessId();
+}
+
+static void injectKey(int vk, bool down)
+{
+    INPUT in = {};
+    in.type = INPUT_KEYBOARD;
+    in.ki.wVk = (WORD)vk;
+    in.ki.wScan = (WORD)MapVirtualKeyA((UINT)vk, MAPVK_VK_TO_VSC);
+    in.ki.dwFlags = down ? 0 : KEYEVENTF_KEYUP;
+    SendInput(1, &in, sizeof in);
+}
+
+static void processSendKeys(ULONGLONG now)
+{
+    if (g_sendPendingVk && now >= g_sendPendingAt)
+    {
+        injectKey(g_sendPendingVk, false);
+        g_sendPendingVk = 0;
+    }
+    for (int i = 0; i < kButtonCount; ++i)
+    {
+        const bool down = g_buttonsNow[i];
+        if (down && !g_sendPrev[i] && cfg.sendKey[i] > 0 && ownWindowFocused())
+        {
+            injectKey(cfg.sendKey[i], true);
+            g_sendPendingVk = cfg.sendKey[i];
+            g_sendPendingAt = now + (ULONGLONG)g_sendHoldMs;
+            logf("sendkey: Button%d -> VK 0x%02X", i, cfg.sendKey[i]);
+        }
+        g_sendPrev[i] = down;
+    }
+}
+
+
 
 static const char* kAxisNames[8] = {"lX", "lY", "lZ", "lRx", "lRy", "lRz", "rglSlider0", "rglSlider1"};
 static int axisFromName(const char* s)
@@ -487,6 +558,16 @@ static void loadConfig()
         char k[16];
         snprintf(k, sizeof k, "Button%d", i);
         cfg.button[i] = (int)iniLong("Buttons", k, 0);
+    }
+    g_sendHoldMs = (int)iniLong("SendKeys", "HoldMs", 60);
+    if (g_sendHoldMs < 10) g_sendHoldMs = 10;
+    for (int i = 0; i < kButtonCount; ++i)
+    {
+        char k[16], v[32] = {};
+        snprintf(k, sizeof k, "Button%d", i);
+        iniStr("SendKeys", k, "", v, sizeof v);
+        cfg.sendKey[i] = parseSendKey(v);
+        if (cfg.sendKey[i] < 0) cfg.sendKey[i] = 0;
     }
 
     cfg.ffb = iniLong("ForceFeedback", "Enable", 1) != 0;
@@ -1929,6 +2010,7 @@ static void tick()
     if (hasJs && !paused)
         buildButtonState(js);
         recordButtonEdges(js, now);
+        processSendKeys(now);
 
     // Recenter trigger works even when NOT driving / wheel is idle (as long as not paused).
     if (!paused)
