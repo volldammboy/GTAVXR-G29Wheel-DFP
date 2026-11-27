@@ -28,7 +28,11 @@ In `updateFfb` (`src/g29wheel.cpp`), once a second:
 
 1. re-assert `DIPROP_AUTOCENTER = OFF` and `DIPROP_FFGAIN`,
 2. read back autocenter/gain and each effect's status,
-3. **re-arm** (`Start(1, 0)`) any effect the driver left in `DIEGES_NOTPLAYING`.
+3. **re-arm** (`Start(1, 0)`) any effect the driver left in `DIEGES_NOTPLAYING`;
+4. if the re-arm itself fails because the driver **destroyed** the effect objects mid-session
+   (`Start` returns `DIERR_OBJECTNOTFOUND`, `0x80040205`), release all five effects, re-acquire the device and
+   **recreate** them. This is what happens after a couple of minutes of driving on a Driving Force Pro:
+   the statuses go to `0x0` and can no longer be resumed, only rebuilt.
 
 Plus a new ini switch `[ForceFeedback] RestartConstant=1`, which sends `DIEP_START` with every
 `SetParameters` of the constant force effect — the classic requirement of the old Logitech DirectInput

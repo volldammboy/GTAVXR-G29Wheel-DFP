@@ -747,6 +747,44 @@ static void applyFfbGain()
 }
 // known: the wheel the background scan already found (skips the slow enumeration on the game thread);
 // nullptr: enumerate here, as 1.1.0 always did (first attempt after load or after a device change in the INI).
+// Creates the five effects. Split from initDevice so they can be recreated when the driver
+// invalidates them mid-session (Start() then fails with DIERR_OBJECTNOTFOUND, 0x80040205).
+static void createEffects()
+{
+    if (!g_hasFfb || cfg.steer.axis < 0)
+        return;
+    const DWORD offset = (DWORD)cfg.steer.axis * 4; // DIJOFS_X.. are consecutive LONGs
+    g_spring = createCondition(GUID_Spring, "spring", offset);
+    g_damper = createCondition(GUID_Damper, "damper", offset);
+    DICONSTANTFORCE cf = {};
+    g_constant = createEffect(GUID_ConstantForce, "constant", offset, &cf, sizeof cf, INFINITE, true);
+    DIPERIODIC p = {};
+    p.dwPeriod = kCollisionPeriodUs;
+    g_collision = createEffect(GUID_Square, "collision", offset, &p, sizeof p, kCollisionDurationUs, false);
+    DIPERIODIC pb = {};
+    pb.dwPeriod = kBumpPeriodUs;
+    g_bump = createEffect(GUID_Sine, "bump", offset, &pb, sizeof pb, kBumpDurationUs, false);
+    logf("ffb: spring=%d damper=%d constant=%d collision=%d bump=%d", g_spring != nullptr, g_damper != nullptr,
+         g_constant != nullptr, g_collision != nullptr, g_bump != nullptr);
+}
+static void recreateEffects()
+{
+    if (!g_dev || !g_hasFfb)
+        return;
+    releaseEffect(g_spring);
+    releaseEffect(g_damper);
+    releaseEffect(g_constant);
+    releaseEffect(g_collision);
+    releaseEffect(g_bump);
+    const HRESULT hr = g_dev->Acquire();
+    logf("ffb: recreando efectos tras perdida del dispositivo (acquire=0x%08lX)", (unsigned long)hr);
+    createEffects();
+    applyFfbGain();
+    g_lastSpring = g_lastDamper = -1;
+    g_lastConstant = 0x7fffffff;
+    g_lastOffset = 0x7fffffff;
+}
+
 static bool initDevice(const Candidate* known)
 {
     g_lastInitTry = GetTickCount64();
@@ -832,22 +870,7 @@ static bool initDevice(const Candidate* known)
     hr = g_dev->Acquire();
     logf("wheel: '%s' axes=%lu buttons=%lu ffb=%d exclusive=%d acquire=0x%08lX", c.name, caps.dwAxes, caps.dwButtons,
          g_hasFfb, g_exclusive, hr);
-    if (g_hasFfb && cfg.steer.axis >= 0)
-    {
-        const DWORD offset = (DWORD)cfg.steer.axis * 4; // DIJOFS_X.. are consecutive LONGs
-        g_spring = createCondition(GUID_Spring, "spring", offset);
-        g_damper = createCondition(GUID_Damper, "damper", offset);
-        DICONSTANTFORCE cf = {};
-        g_constant = createEffect(GUID_ConstantForce, "constant", offset, &cf, sizeof cf, INFINITE, true);
-        DIPERIODIC p = {};
-        p.dwPeriod = kCollisionPeriodUs;
-        g_collision = createEffect(GUID_Square, "collision", offset, &p, sizeof p, kCollisionDurationUs, false);
-        DIPERIODIC pb = {};
-        pb.dwPeriod = kBumpPeriodUs;
-        g_bump = createEffect(GUID_Sine, "bump", offset, &pb, sizeof pb, kBumpDurationUs, false);
-        logf("ffb: spring=%d damper=%d constant=%d collision=%d bump=%d", g_spring != nullptr, g_damper != nullptr,
-             g_constant != nullptr, g_collision != nullptr, g_bump != nullptr);
-    }
+    createEffects();
     g_readFailures = 0;
     for (bool& pending : g_axisPending)
         pending = true;
@@ -952,6 +975,14 @@ static void updateFfb(float springPct, float offsetAxis, float damperPct, float 
         const HRESULT constRestart = (constStatus == 0 && g_constant) ? g_constant->Start(1, 0) : 0x7FFFFFFF;
         const HRESULT springRestart = (springStatus == 0 && g_spring) ? g_spring->Start(1, 0) : 0x7FFFFFFF;
         const HRESULT damperRestart = (damperStatus == 0 && g_damper) ? g_damper->Start(1, 0) : 0x7FFFFFFF;
+        // If the driver destroyed the effect objects, Start() cannot bring them back: recreate everything.
+        auto needsRecreate = [](HRESULT hr) { return hr != 0x7FFFFFFF && FAILED(hr); };
+        if (needsRecreate(constRestart) || needsRecreate(springRestart) || needsRecreate(damperRestart))
+        {
+            logf("ffb: restarts fallidos (0x%08lX/0x%08lX/0x%08lX)", (unsigned long)constRestart,
+                 (unsigned long)springRestart, (unsigned long)damperRestart);
+            recreateEffects();
+        }
         static ULONGLONG lastLog = 0;
         const bool restarted = constRestart != 0x7FFFFFFF || springRestart != 0x7FFFFFFF || damperRestart != 0x7FFFFFFF;
         if (restarted || now - lastLog >= 60000)
